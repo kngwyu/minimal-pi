@@ -54,6 +54,12 @@ Generally follow the pi repository standards (`https://github.com/earendil-works
 - Ask the maintainer before installing any external dependency, including runtime dependencies, dev dependencies, and command-line tools.
 - Do not add a dependency just because it is convenient; explain why the built-in or existing option is insufficient.
 
+## 6. Package author and license
+
+- Use `Yuji Kanagawa` as the author in every package's `package.json`.
+- Use the Apache 2.0 license (`Apache-2.0`) by default for every package.
+- Add the same author and license metadata when creating a new package.
+
 ## Git
 
 - Never commit unless the maintainer asks.

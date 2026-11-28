@@ -1,0 +1,8 @@
+# Changelog
+
+## 0.1.0 - 2026-11-28
+
+- Added `/submodel`, a two-model planning and execution workflow.
+- Added the `submodel_execute` tool for sending an approved execution brief to the execution model.
+- Added user-level model configuration at `<agent-dir>/pi-submodel.json`.
+- Added automatic restoration of the previous session model and thinking level after the workflow ends or is interrupted.
