@@ -1,0 +1,61 @@
+# Project Rules
+
+Rules for AI agents working in this repository.
+
+## 1. Human and AI content stay separate
+
+- Every `README.md` is written by the human maintainer. Never create, edit, overwrite, or delete a `README.md`. This applies to package READMEs too.
+- If documentation is needed, put it in another file (`AGENTS.md`, `CHANGELOG.md`, `docs/`, source comments) or ask the maintainer to update the README.
+- Human-written prose must not be rewritten or reformatted by an agent.
+- Other files may be edited or generated normally.
+
+## 2. Repository layout
+
+- Every pi package lives directly under the repository root (for example `pi-foo/`), not nested inside `packages/`.
+- Package directory names must start with `pi-`, and the `name` in `package.json` must match.
+- Each package uses the standard pi extension layout:
+
+  ```text
+  pi-foo/
+  ├── README.md        # human-written, do not edit
+  ├── package.json
+  └── src/
+      └── ...
+  ```
+
+- Declare extension entry points through the `pi` key in `package.json` (for example `"pi": { "extensions": ["./src/index.ts"] }`).
+- Packages are independent. Do not rely on another package resolving this package's undeclared dependencies.
+
+## 3. Working log
+
+Keep the working log in each package up to date as part of every change:
+
+- `ARCHITECTURE.md`: update whenever structure, design, responsibilities, or data flow change.
+- `CHANGELOG.md`: add an entry for every user-visible change, under the package version heading.
+
+Both files are maintained by agents. Do not treat them as read-only.
+
+## 4. Coding standards
+
+Generally follow the pi repository standards (`https://github.com/earendil-works/pi/blob/main/AGENTS.md`), including:
+
+- TypeScript ESM (`"type": "module"`), tabs for indentation, double quotes, semicolons, trailing commas.
+- No `any` unless unavoidable. Prefer tagged unions and explicit types.
+- Top-level imports only; no dynamic `await import()` or inline dynamic type imports.
+- Use erasable TypeScript syntax only (no `enum`, `namespace`, parameter properties, or `import =`).
+- Pi host packages (`@earendil-works/pi-ai`, `@earendil-works/pi-agent-core`, `@earendil-works/pi-coding-agent`, `@earendil-works/pi-tui`, `typebox`) belong in `peerDependencies` with `"*"`, never in `dependencies`.
+- Pin direct dependency versions exactly.
+- Keep packages small and single-purpose, in line with this repository's minimalist style.
+- After code changes, run the package's `check` / type-check / test scripts if they exist and fix all errors and warnings.
+
+## 5. Dependencies
+
+- Keep external dependencies to a minimum. Prefer Node.js built-ins and the pi host packages already supplied at runtime.
+- Ask the maintainer before installing any external dependency, including runtime dependencies, dev dependencies, and command-line tools.
+- Do not add a dependency just because it is convenient; explain why the built-in or existing option is insufficient.
+
+## Git
+
+- Never commit unless the maintainer asks.
+- Stage explicit paths only (`git add <path>`), never `git add -A` or `git add .`.
+- Never use destructive commands such as `git reset --hard`, `git checkout .`, `git clean -fd`, or `git stash` in this repository.
