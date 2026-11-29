@@ -3,7 +3,7 @@
 `pi-minimal-submodel` runs a two-model workflow from an interactive pi session:
 
 1. The planning model inspects the repository and produces a plan.
-2. The user approves or rejects the plan.
+2. The user approves the plan, asks for revisions, or cancels.
 3. The planning model writes an execution brief.
 4. The execution model implements the brief in a separate `pi` process.
 5. The execution model returns a summary.
@@ -42,7 +42,7 @@ Both fields are optional. When `/submodel` starts, it first shows the planning a
 
 The workflow keeps its in-memory phase in the extension instance:
 
-- `planning`: the main session model is the planning model.
+- `planning`: the main session model is the planning model. After each plan, the user chooses to approve, revise with additional instructions, or cancel. A revision keeps the workflow in `planning` and asks for approval again.
 - `briefing`: the planning model is asked for an execution brief.
 - `executing`: the child process is running.
 - `evaluating`: the planning model evaluates the child result.

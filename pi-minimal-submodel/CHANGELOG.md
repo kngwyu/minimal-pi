@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 - 2026-11-30
+
+- Changed plan approval from a Yes/No confirmation to a choice of executing the plan, revising it with additional instructions, or cancelling.
+
 ## 0.3.0 - 2026-11-29
 
 - Renamed the package from `pi-submodel` to `pi-minimal-submodel`. The `/submodel` command and the `pi-submodel.json` configuration file are unchanged.

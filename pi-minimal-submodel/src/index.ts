@@ -87,6 +87,21 @@ function briefingPrompt(plan: string, executor: Model<Api>): string {
 	].join("\n");
 }
 
+const APPROVE_OPTION = "Yes, execute the plan";
+const REVISE_OPTION = "Revise the plan (additional instructions)";
+const CANCEL_OPTION = "No, cancel";
+
+function revisionPrompt(instructions: string): string {
+	return [
+		"[SUBMODEL: PLAN REVISION]",
+		"The user reviewed the plan and requested changes:",
+		instructions,
+		"",
+		"Revise the plan accordingly using the latest repository state.",
+		"Do not modify files or implement the task. Reply with the revised plan for approval.",
+	].join("\n");
+}
+
 function retryPrompt(): string {
 	return [
 		"[SUBMODEL: RETRY]",
@@ -417,11 +432,26 @@ export default function (pi: ExtensionAPI): void {
 				state.plan = plan;
 				state.lastAssistantText = "";
 
-				const approved = await ctx.ui.confirm(
-					"Approve plan?",
-					`Review the plan above. Start ${modelKey(state.executorModel)} to execute it?`,
-				);
-				if (!approved) {
+				const choice = await ctx.ui.select("Approve plan?", [
+					APPROVE_OPTION,
+					REVISE_OPTION,
+					CANCEL_OPTION,
+				]);
+
+				if (choice === REVISE_OPTION) {
+					const instructions = (
+						await ctx.ui.editor("Additional instructions for the plan:", "")
+					)?.trim();
+					if (!instructions) {
+						await finishRun(ctx, "/submodel cancelled. The plan was not executed.", "info");
+						return;
+					}
+
+					pi.sendUserMessage(revisionPrompt(instructions));
+					return;
+				}
+
+				if (choice !== APPROVE_OPTION) {
 					await finishRun(ctx, "/submodel cancelled. The plan was not executed.", "info");
 					return;
 				}
