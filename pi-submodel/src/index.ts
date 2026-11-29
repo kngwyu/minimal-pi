@@ -187,11 +187,6 @@ export default function (pi: ExtensionAPI): void {
 			}
 
 			const typedTask = args.trim();
-			const task = typedTask || (await ctx.ui.editor("Task to plan and execute:", ""))?.trim();
-			if (!task) {
-				ctx.ui.notify("No task provided.", "warning");
-				return;
-			}
 
 			const configResult = readSubmodelConfig();
 			if (configResult.error) {
@@ -239,6 +234,12 @@ export default function (pi: ExtensionAPI): void {
 			);
 			if (!executor) {
 				ctx.ui.notify("/submodel cancelled.", "info");
+				return;
+			}
+
+			const task = typedTask || (await ctx.ui.editor("Task to plan and execute:", ""))?.trim();
+			if (!task) {
+				ctx.ui.notify("No task provided.", "warning");
 				return;
 			}
 

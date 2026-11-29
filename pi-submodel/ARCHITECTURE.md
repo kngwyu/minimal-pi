@@ -36,7 +36,7 @@ The extension stores the last selected models in the user agent directory:
 }
 ```
 
-Both fields are optional. When `/submodel` starts, it shows model pickers with the configured model first. Selections are written back to this file. A configured value can be a full `provider/model` key, a unique model ID, or a unique display name.
+Both fields are optional. When `/submodel` starts, it first shows the planning and execution model pickers, with the configured models first, and then asks for the task. Selections are written back to this file. A configured value can be a full `provider/model` key, a unique model ID, or a unique display name.
 
 ## Session state
 

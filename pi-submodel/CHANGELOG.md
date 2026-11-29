@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 - 2026-11-28
+
+- Changed `/submodel` to ask for the planning and execution models before asking for the task.
+
 ## 0.1.0 - 2026-11-28
 
 - Added `/submodel`, a two-model planning and execution workflow.
