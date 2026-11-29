@@ -10,7 +10,8 @@
 	],
 	"scripts": {
 		"check": "node scripts/run-workspace-script.mjs check",
-		"test": "node scripts/run-workspace-script.mjs test"
+		"test": "node scripts/run-workspace-script.mjs test",
+		"pi:install": "node scripts/install.mjs"
 	},
 	"devDependencies": {
 		"@types/node": "22.19.19",

@@ -1,0 +1,30 @@
+{
+	"name": "pi-minimal-ssh",
+	"version": "0.3.0",
+	"description": "Route pi's file and shell tools to a remote SSH server",
+	"type": "module",
+	"author": "Yuji Kanagawa",
+	"license": "Apache-2.0",
+	"keywords": [
+		"pi-package",
+		"pi-extension"
+	],
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-agent-core": "*",
+		"@earendil-works/pi-ai": "*",
+		"@earendil-works/pi-coding-agent": "*",
+		"@earendil-works/pi-tui": "*",
+		"typebox": "*"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	}
+}
