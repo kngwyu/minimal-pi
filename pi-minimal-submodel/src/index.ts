@@ -88,14 +88,14 @@ function briefingPrompt(plan: string, executor: Model<Api>): string {
 }
 
 const APPROVE_OPTION = "Yes, execute the plan";
-const REVISE_OPTION = "Revise the plan (additional instructions)";
+const REVISE_OPTION = "Revise the plan (with feedback)";
 const CANCEL_OPTION = "No, cancel";
 
-function revisionPrompt(instructions: string): string {
+function revisionPrompt(feedback: string): string {
 	return [
 		"[SUBMODEL: PLAN REVISION]",
-		"The user reviewed the plan and requested changes:",
-		instructions,
+		"The user reviewed the plan and provided this feedback:",
+		feedback,
 		"",
 		"Revise the plan accordingly using the latest repository state.",
 		"Do not modify files or implement the task. Reply with the revised plan for approval.",
@@ -439,15 +439,13 @@ export default function (pi: ExtensionAPI): void {
 				]);
 
 				if (choice === REVISE_OPTION) {
-					const instructions = (
-						await ctx.ui.editor("Additional instructions for the plan:", "")
-					)?.trim();
-					if (!instructions) {
+					const feedback = (await ctx.ui.editor("Feedback on the plan (blank to cancel):", ""))?.trim();
+					if (!feedback) {
 						await finishRun(ctx, "/submodel cancelled. The plan was not executed.", "info");
 						return;
 					}
 
-					pi.sendUserMessage(revisionPrompt(instructions));
+					pi.sendUserMessage(revisionPrompt(feedback));
 					return;
 				}
 

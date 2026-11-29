@@ -2,7 +2,7 @@
 
 ## 0.4.0 - 2026-11-30
 
-- Changed plan approval from a Yes/No confirmation to a choice of executing the plan, revising it with additional instructions, or cancelling.
+- Changed plan approval from a Yes/No confirmation to a choice of executing the plan, revising it with feedback, or cancelling.
 
 ## 0.3.0 - 2026-11-29
 

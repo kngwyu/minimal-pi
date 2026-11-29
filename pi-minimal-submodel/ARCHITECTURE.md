@@ -42,7 +42,7 @@ Both fields are optional. When `/submodel` starts, it first shows the planning a
 
 The workflow keeps its in-memory phase in the extension instance:
 
-- `planning`: the main session model is the planning model. After each plan, the user chooses to approve, revise with additional instructions, or cancel. A revision keeps the workflow in `planning` and asks for approval again.
+- `planning`: the main session model is the planning model. After each plan, the user chooses to approve, revise with feedback, or cancel. A revision keeps the workflow in `planning` and asks for approval again.
 - `briefing`: the planning model is asked for an execution brief.
 - `executing`: the child process is running.
 - `evaluating`: the planning model evaluates the child result.
