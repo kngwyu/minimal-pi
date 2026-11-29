@@ -1,0 +1,26 @@
+{
+	"name": "pi-minimal-uv-env",
+	"version": "0.1.0",
+	"description": "Manage one shared uv virtual environment for Python scripts written by pi",
+	"type": "module",
+	"author": "Yuji Kanagawa",
+	"license": "Apache-2.0",
+	"keywords": [
+		"pi-package",
+		"pi-extension"
+	],
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	}
+}
