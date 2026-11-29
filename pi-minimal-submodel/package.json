@@ -1,6 +1,6 @@
 {
-	"name": "pi-submodel",
-	"version": "0.2.0",
+	"name": "pi-minimal-submodel",
+	"version": "0.3.0",
 	"description": "Two-model planning and execution workflow for pi",
 	"type": "module",
 	"author": "Yuji Kanagawa",

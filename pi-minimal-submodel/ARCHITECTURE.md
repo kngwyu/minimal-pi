@@ -1,6 +1,6 @@
 # Architecture
 
-`pi-submodel` runs a two-model workflow from an interactive pi session:
+`pi-minimal-submodel` runs a two-model workflow from an interactive pi session:
 
 1. The planning model inspects the repository and produces a plan.
 2. The user approves or rejects the plan.

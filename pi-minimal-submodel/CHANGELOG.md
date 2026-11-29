@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 - 2026-11-29
+
+- Renamed the package from `pi-submodel` to `pi-minimal-submodel`. The `/submodel` command and the `pi-submodel.json` configuration file are unchanged.
+
 ## 0.2.0 - 2026-11-28
 
 - Changed `/submodel` to ask for the planning and execution models before asking for the task.

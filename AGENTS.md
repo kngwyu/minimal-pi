@@ -11,12 +11,12 @@ Rules for AI agents working in this repository.
 
 ## 2. Repository layout
 
-- Every pi package lives directly under the repository root (for example `pi-foo/`), not nested inside `packages/`.
-- Package directory names must start with `pi-`, and the `name` in `package.json` must match.
+- Every pi package lives directly under the repository root (for example `pi-minimal-foo/`), not nested inside `packages/`.
+- Package directory names must start with `pi-minimal-`, and the `name` in `package.json` must match.
 - Each package uses the standard pi extension layout:
 
   ```text
-  pi-foo/
+  pi-minimal-foo/
   ├── README.md        # human-written, do not edit
   ├── package.json
   └── src/
