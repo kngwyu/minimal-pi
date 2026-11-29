@@ -8,6 +8,8 @@ Minimalist style extensions for coding agent [pi](https://github.com/earendil-wo
   - Use different models for planning and execution
 - [pi-minimal-ssh](./pi-minimal-ssh)
   - Use pi over ssh, just by executing commands there, without managing ssh sessions.
+- [pi-minimal-uv-env](./pi-minimal-uv-env)
+  - Create `~/.pi/pi-minimal-uv-env-dir` and use it as a single source of Python scripts run by pi, for, e.g., easier script sharing by git.
 
 ## Install
 
