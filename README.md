@@ -6,7 +6,7 @@ Minimalist style extensions for coding agent [pi](https://github.com/earendil-wo
 
 - [pi-minimal-submodel](./pi-minimal-submodel)
   - Use different models for planning and execution
-- [pi-minimal-ssh](./pi-minimal-submodel)
+- [pi-minimal-ssh](./pi-minimal-ssh)
   - Use pi over ssh, just by executing commands there, without managing ssh sessions.
 
 ## Install
