@@ -60,6 +60,16 @@ Generally follow the pi repository standards (`https://github.com/earendil-works
 - Use the Apache 2.0 license (`Apache-2.0`) by default for every package.
 - Add the same author and license metadata when creating a new package.
 
+## 7. Simple prompts
+
+Prompts an extension injects for the model must stay as short as they can be. Injected text is paid for on every turn it remains in context, and it competes with the user's own content.
+
+- Say each instruction once. Do not restate the same requirement in a preamble, the system prompt, and a tool description.
+- Include the task, the constraints that are not obvious, and the expected result. Leave out role-play framing, motivational prose, and examples that the tool schema already conveys.
+- Prefer one sentence or a short tagged block over multi-paragraph scaffolding.
+- Keep rarely needed detail in a tool description or a skill that loads on demand, not in text pushed every turn.
+- When a prompt grows, cut it back instead of adding another layer.
+
 ## Git
 
 - Never commit unless the maintainer asks.
