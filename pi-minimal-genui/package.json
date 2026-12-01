@@ -1,0 +1,28 @@
+{
+	"name": "pi-minimal-genui",
+	"version": "0.1.0",
+	"description": "Render generated terminal forms from JSON",
+	"type": "module",
+	"author": "Yuji Kanagawa",
+	"license": "Apache-2.0",
+	"keywords": [
+		"pi-package",
+		"pi-extension"
+	],
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"@earendil-works/pi-tui": "*",
+		"typebox": "*"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	}
+}
