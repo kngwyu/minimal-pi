@@ -182,6 +182,29 @@ export function venvReady(layout: UvEnvLayout): boolean {
 	return existsSync(layout.venvPython);
 }
 
+export type EnvState = "ready" | "existing" | "missing";
+
+/**
+ * `ready` has a virtual environment, `existing` has the directory but no
+ * interpreter (for example a fresh clone, since `.venv/` is gitignored), and
+ * `missing` has no directory at all.
+ */
+export function envState(layout: UvEnvLayout): EnvState {
+	if (venvReady(layout)) return "ready";
+	return existsSync(layout.root) ? "existing" : "missing";
+}
+
+/** True when the directory carries any sign of being an environment root. */
+export function looksLikeEnvDir(layout: UvEnvLayout): boolean {
+	return [
+		layout.contents,
+		layout.scripts,
+		layout.libs,
+		join(layout.root, ".git"),
+		join(layout.root, ".gitignore"),
+	].some((path) => existsSync(path));
+}
+
 export async function createVenv(layout: UvEnvLayout): Promise<VenvResult> {
 	if (venvReady(layout)) return { ok: true };
 

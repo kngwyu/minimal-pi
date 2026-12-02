@@ -1,4 +1,5 @@
-import { basename } from "node:path";
+import { basename, join } from "node:path";
+import { existsSync } from "node:fs";
 import type {
 	ExtensionAPI,
 	ExtensionCommandContext,
@@ -13,6 +14,7 @@ import {
 	ensureLayout,
 	envLayout,
 	libraryDirs,
+	looksLikeEnvDir,
 	scriptNames,
 	syncLibraries,
 	uvEnvPromptText,
@@ -36,6 +38,7 @@ function usage(): string {
 		"Usage:",
 		"/uv-env                   create the environment if missing",
 		"/uv-env init              same as /uv-env",
+		"/uv-env load [path]       adopt an existing directory, for example a fresh clone",
 		"/uv-env status            show the directory, uv, scripts, and libraries",
 		"/uv-env set <path>        change the directory without creating it",
 		"/uv-env sync              install libraries under libs/ in editable mode",
@@ -83,20 +86,52 @@ export default function (pi: ExtensionAPI): void {
 		);
 	};
 
+	/** Report why uv cannot be used. Returns false when it is missing. */
+	const requireUv = async (ctx: ExtensionCommandContext): Promise<boolean> => {
+		const uv = await detectUv();
+		if (uv.available) return true;
+
+		ctx.ui.notify(
+			`uv is not available: ${uv.error ?? "uv --version failed"}.\nInstall uv from https://docs.astral.sh/uv/ and run /uv-env again.`,
+			"error",
+		);
+		return false;
+	};
+
+	/** Create the interpreter when it is missing. Returns false on failure. */
+	const ensureVenv = async (
+		ctx: ExtensionCommandContext,
+		layout: UvEnvLayout,
+	): Promise<boolean> => {
+		if (venvReady(layout)) return true;
+
+		ctx.ui.notify(`Creating the virtual environment at ${layout.venv}...`, "info");
+		const created = await createVenv(layout);
+		if (created.ok) return true;
+
+		ctx.ui.notify(`Could not create the virtual environment: ${created.error}`, "error");
+		return false;
+	};
+
+	/** Mark the environment as ready and remember its root. */
+	const activate = (ctx: ExtensionCommandContext, layout: UvEnvLayout): void => {
+		try {
+			writeUvEnvConfig({ dir: layout.root });
+		} catch (error) {
+			ctx.ui.notify(`Could not write ${CONFIG_PATH}: ${describeError(error)}`, "warning");
+		}
+
+		state = { layout, ready: true };
+		setStatus(ctx);
+	};
+
 	const initialize = async (ctx: ExtensionCommandContext): Promise<void> => {
 		const result = readUvEnvConfig();
 		if (result.error) {
 			ctx.ui.notify(`Could not read ${CONFIG_PATH}: ${result.error}`, "warning");
 		}
 
-		const uv = await detectUv();
-		if (!uv.available) {
-			ctx.ui.notify(
-				`uv is not available: ${uv.error ?? "uv --version failed"}.\nInstall uv from https://docs.astral.sh/uv/ and run /uv-env again.`,
-				"error",
-			);
-			return;
-		}
+		if (!(await requireUv(ctx))) return;
 
 		const root = await chooseInitRoot(ctx, result.config.dir);
 		if (!root) {
@@ -120,23 +155,9 @@ export default function (pi: ExtensionAPI): void {
 			);
 		}
 
-		if (!venvReady(layout)) {
-			ctx.ui.notify(`Creating the virtual environment at ${layout.venv}...`, "info");
-			const created = await createVenv(layout);
-			if (!created.ok) {
-				ctx.ui.notify(`Could not create the virtual environment: ${created.error}`, "error");
-				return;
-			}
-		}
+		if (!(await ensureVenv(ctx, layout))) return;
+		activate(ctx, layout);
 
-		try {
-			writeUvEnvConfig({ dir: root });
-		} catch (error) {
-			ctx.ui.notify(`Could not write ${CONFIG_PATH}: ${describeError(error)}`, "warning");
-		}
-
-		state = { layout, ready: true };
-		setStatus(ctx);
 		ctx.ui.notify(
 			[
 				`uv environment ready at ${root}.`,
@@ -147,6 +168,63 @@ export default function (pi: ExtensionAPI): void {
 			].join("\n"),
 			git.ok ? "info" : "warning",
 		);
+	};
+
+	/**
+	 * Adopt a directory that already exists, typically a manually cloned
+	 * environment. Nothing is overwritten: only missing scaffold files are
+	 * added, and `.venv/` is recreated because it is gitignored.
+	 */
+	const load = async (ctx: ExtensionCommandContext, input: string | undefined): Promise<void> => {
+		const result = readUvEnvConfig();
+		if (result.error) {
+			ctx.ui.notify(`Could not read ${CONFIG_PATH}: ${result.error}`, "warning");
+		}
+
+		const root = input ? normalizeEnvDir(input) : (result.config.dir ?? defaultEnvDir());
+		const layout = envLayout(root);
+
+		if (!existsSync(root)) {
+			ctx.ui.notify(
+				`${root} does not exist, so there is nothing to load.\nRun /uv-env to create it, or /uv-env load <path> to adopt another directory.`,
+				"error",
+			);
+			return;
+		}
+
+		if (!looksLikeEnvDir(layout) && ctx.hasUI) {
+			const accepted = await ctx.ui.confirm(
+				"Load uv environment",
+				`${root} has no scripts/, libs/, CONTENTS.md, or git repository. Adopt it anyway?`,
+			);
+			if (!accepted) {
+				ctx.ui.notify("/uv-env load cancelled. Nothing was changed.", "info");
+				return;
+			}
+		}
+
+		if (!(await requireUv(ctx))) return;
+
+		try {
+			ensureLayout(layout);
+		} catch (error) {
+			ctx.ui.notify(`Could not update ${root}: ${describeError(error)}`, "error");
+			return;
+		}
+
+		if (!(await ensureVenv(ctx, layout))) return;
+		activate(ctx, layout);
+
+		const lines = [`uv environment loaded from ${root}.`];
+		const scripts = scriptNames(layout).length;
+		const libraries = libraryDirs(layout).length;
+		lines.push(`Scripts: ${scripts}`, `Libraries: ${libraries}`);
+
+		const git = existsSync(join(root, ".git"));
+		lines.push(`Git: ${git ? "already present" : "missing"}`);
+		if (libraries > 0) lines.push("Run /uv-env sync to install the libraries into the environment.");
+
+		ctx.ui.notify(lines.join("\n"), git ? "info" : "warning");
 	};
 
 	const showStatus = async (ctx: ExtensionCommandContext): Promise<void> => {
@@ -160,17 +238,25 @@ export default function (pi: ExtensionAPI): void {
 		const uv = await detectUv();
 		const scripts = scriptNames(layout);
 		const libraries = libraryDirs(layout).map((dir) => basename(dir));
+		const ready = venvReady(layout);
 
 		const lines = [
 			`Directory: ${root}${result.config.dir ? "" : " (default)"}`,
-			`Virtual environment: ${venvReady(layout) ? layout.venvPython : "missing"}`,
+			`Virtual environment: ${ready ? layout.venvPython : "missing"}`,
 			`uv: ${uv.available ? (uv.version ?? "available") : `unavailable (${uv.error ?? "not on PATH"})`}`,
 			`Scripts: ${scripts.length > 0 ? scripts.join(", ") : "none"}`,
 			`Libraries: ${libraries.length > 0 ? libraries.join(", ") : "none"}`,
 		];
-		if (!venvReady(layout)) lines.push("", "Run /uv-env to create the environment.");
+		if (!ready) {
+			lines.push(
+				"",
+				existsSync(root)
+					? `The directory exists but has no virtual environment. Run /uv-env load to adopt it.`
+					: "Run /uv-env to create the environment.",
+			);
+		}
 
-		ctx.ui.notify(lines.join("\n"), venvReady(layout) ? "info" : "warning");
+		ctx.ui.notify(lines.join("\n"), ready ? "info" : "warning");
 	};
 
 	const setDirectory = (input: string, ctx: ExtensionCommandContext): void => {
@@ -186,12 +272,12 @@ export default function (pi: ExtensionAPI): void {
 
 		state = { layout, ready: venvReady(layout) };
 		setStatus(ctx);
-		ctx.ui.notify(
-			state.ready
-				? `uv environment directory set to ${root}.`
-				: `uv environment directory set to ${root}. Run /uv-env to create the environment.`,
-			"info",
-		);
+		const hint = !state.ready
+			? existsSync(root)
+				? " Run /uv-env load to adopt it."
+				: " Run /uv-env to create the environment."
+			: "";
+		ctx.ui.notify(`uv environment directory set to ${root}.${hint}`, "info");
 	};
 
 	const runSync = async (ctx: ExtensionCommandContext): Promise<void> => {
@@ -216,7 +302,7 @@ export default function (pi: ExtensionAPI): void {
 	};
 
 	pi.registerCommand("uv-env", {
-		description: "Create or inspect the shared uv environment for Python scripts",
+		description: "Create, load, or inspect the shared uv environment for Python scripts",
 		handler: async (args, ctx) => {
 			const parts = args.trim().split(/\s+/).filter(Boolean);
 			const head = (parts[0] ?? "").toLowerCase();
@@ -224,6 +310,11 @@ export default function (pi: ExtensionAPI): void {
 
 			if (head === "" || head === "init") {
 				await initialize(ctx);
+				return;
+			}
+
+			if (head === "load") {
+				await load(ctx, rest.join(" ").trim() || undefined);
 				return;
 			}
 
@@ -263,10 +354,21 @@ export default function (pi: ExtensionAPI): void {
 		setStatus(ctx);
 
 		if (!state.ready) {
-			ctx.ui.notify(
-				`pi-minimal-uv-env is installed, but the uv environment at ${root} has not been created.\nRun /uv-env to create it.`,
-				"warning",
-			);
+			if (existsSync(root)) {
+				const lines = [
+					`pi-minimal-uv-env found an existing directory at ${root}, but its uv environment has not been created.`,
+				];
+				if (existsSync(join(root, ".git"))) {
+					lines.push("A fresh clone has no .venv/ because it is gitignored.");
+				}
+				lines.push("Run /uv-env load to adopt it.");
+				ctx.ui.notify(lines.join("\n"), "warning");
+			} else {
+				ctx.ui.notify(
+					`pi-minimal-uv-env is installed, but the uv environment at ${root} has not been created.\nRun /uv-env to create it.`,
+					"warning",
+				);
+			}
 		}
 	});
 

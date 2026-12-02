@@ -11,3 +11,5 @@
 - Seeds `CONTENTS.md` for one line per script or library; the injected prompt asks the model to keep it current and commit every change under the root.
 - Injects a short `<uv_env>` system-prompt section while the environment is ready, naming the root, interpreter, `uv pip install` forms, artifact directory, and the `CONTENTS.md`/commit rule.
 - The environment is not created implicitly. When it is missing, the session warns once and points at `/uv-env` instead of prompting.
+- Added `/uv-env load [path]` to adopt an existing environment directory, such as a manually cloned `pi-minimal-uv-env-dir`. It adds only missing scaffold files, recreates the gitignored `.venv`, and persists the root; existing content is left untouched.
+- When the root directory exists but has no virtual environment, the session warning now says so and points at `/uv-env load`; `/uv-env status` and `/uv-env set` give the same hint.
