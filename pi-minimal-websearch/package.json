@@ -1,0 +1,27 @@
+{
+	"name": "pi-minimal-websearch",
+	"version": "0.2.0",
+	"description": "Web search and page fetch tools backed by Ollama's web API",
+	"type": "module",
+	"author": "Yuji Kanagawa",
+	"license": "Apache-2.0",
+	"keywords": [
+		"pi-package",
+		"pi-extension"
+	],
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"typebox": "*"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	}
+}
