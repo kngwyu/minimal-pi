@@ -1,0 +1,27 @@
+{
+	"name": "pi-minimal-zotero",
+	"version": "0.1.0",
+	"description": "Search the local Zotero library and save papers to it by DOI or URL",
+	"type": "module",
+	"author": "Yuji Kanagawa",
+	"license": "Apache-2.0",
+	"keywords": [
+		"pi-package",
+		"pi-extension"
+	],
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"scripts": {
+		"check": "tsc -p tsconfig.json"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"typebox": "*"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	}
+}
