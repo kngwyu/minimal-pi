@@ -8,7 +8,7 @@
 4. The execution model implements the brief in a separate `pi` process.
 5. The execution model returns a summary.
 6. The planning model evaluates the result in the main session.
-7. The user decides whether to run another planning and execution cycle.
+7. The user decides whether to plan again, send another instruction to the execution model, or finish the workflow.
 
 There is no parallel sub-agent support.
 
@@ -45,7 +45,7 @@ The workflow keeps its in-memory phase in the extension instance:
 - `planning`: the main session model is the planning model. After each plan, the user chooses to approve, revise with feedback, or cancel. A revision keeps the workflow in `planning` and asks for approval again.
 - `briefing`: the planning model is asked for an execution brief.
 - `executing`: the child process is running.
-- `evaluating`: the planning model evaluates the child result.
+- `evaluating`: the planning model evaluates the child result. The user then chooses to plan again, send a follow-up instruction to the execution model, or finish. A follow-up skips planning and runs the child again with the previous task, plan, brief, and summary plus the new instruction. The user then chooses to plan again, send a follow-up instruction to the execution model (which skips planning and runs the child again with the previous task, plan, brief, and summary), or finish.
 
 The extension switches the main session to the planning model and restores the previous model and thinking level after the workflow ends. It writes a small custom session entry (`submodel-state`) with the original model and thinking level. If the session resumes after an interruption, `session_start` restores them and marks the run inactive.
 

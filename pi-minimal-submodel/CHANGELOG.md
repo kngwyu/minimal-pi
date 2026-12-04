@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 - 2026-12-04
+
+- Replaced the "Another attempt?" confirmation after evaluation with a choice of planning again, sending another instruction to the execution model, or finishing the workflow.
+
 ## 0.4.0 - 2026-11-30
 
 - Changed plan approval from a Yes/No confirmation to a choice of executing the plan, revising it with feedback, or cancelling.

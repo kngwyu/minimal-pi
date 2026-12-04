@@ -3,7 +3,7 @@ import type { Api, AssistantMessage, Model, TextContent } from "@earendil-works/
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { CONFIG_PATH, readSubmodelConfig, writeSubmodelConfig } from "./config.ts";
-import { runExecutor } from "./executor.ts";
+import { type ExecutorRunResult, runExecutor } from "./executor.ts";
 import { findModel, getSelectableModels, modelKey, selectModel } from "./models.ts";
 
 const STATUS_KEY = "submodel";
@@ -21,6 +21,8 @@ interface SubmodelState {
 	originalModel: Model<Api> | undefined;
 	originalThinkingLevel: ThinkingLevel;
 	lastAssistantText: string;
+	lastBrief: string;
+	lastExecutionSummary: string;
 	briefAttempts: number;
 }
 
@@ -91,6 +93,10 @@ const APPROVE_OPTION = "Yes, execute the plan";
 const REVISE_OPTION = "Revise the plan (with feedback)";
 const CANCEL_OPTION = "No, cancel";
 
+const PLAN_AGAIN_OPTION = "Plan again?";
+const FOLLOW_UP_OPTION = "Another instruction to execution model";
+const FINISH_OPTION = "Finish the submodel mode";
+
 function revisionPrompt(feedback: string): string {
 	return [
 		"[SUBMODEL: PLAN REVISION]",
@@ -108,6 +114,55 @@ function retryPrompt(): string {
 		"The user requested another attempt.",
 		"Re-plan the task using the latest repository state and the previous execution and evaluation in this conversation.",
 		"Do not modify files or implement the task. Reply with a revised plan for approval.",
+	].join("\n");
+}
+
+function followUpPrompt(
+	task: string,
+	plan: string,
+	brief: string,
+	summary: string,
+	instruction: string,
+): string {
+	return [
+		"You are the execution model in a two-model workflow. The user reviewed the result of the previous run and sent a follow-up instruction for the current implementation.",
+		"",
+		"Original task:",
+		task,
+		"",
+		"Approved plan:",
+		plan,
+		"",
+		"Previous execution brief:",
+		brief,
+		"",
+		"Previous execution summary:",
+		summary,
+		"",
+		"Follow-up instruction:",
+		instruction,
+		"",
+		"Work directly in the repository. Run relevant checks when available. Do not ask for clarification unless you are blocked.",
+		"When finished, reply with a concise summary of what you changed, which files you touched, and which checks you ran.",
+	].join("\n");
+}
+
+function evaluationMessage(result: ExecutorRunResult, after: string): string {
+	if (result.error) {
+		const summary = result.summary === "(no summary)" ? "" : `\n\n${result.summary}`;
+		return [
+			`Execution model failed: ${result.error}${summary}`,
+			"",
+			after,
+		].join("\n");
+	}
+
+	return [
+		"Execution model finished.",
+		"",
+		result.summary,
+		"",
+		after,
 	].join("\n");
 }
 
@@ -281,6 +336,8 @@ export default function (pi: ExtensionAPI): void {
 				originalModel,
 				originalThinkingLevel,
 				lastAssistantText: "",
+				lastBrief: "",
+				lastExecutionSummary: "",
 				briefAttempts: 0,
 			};
 
@@ -341,6 +398,7 @@ export default function (pi: ExtensionAPI): void {
 			}
 
 			run.phase = "executing";
+			run.lastBrief = params.brief;
 			setToolActive(false);
 			updateStatus(ctx);
 			ctx.ui.notify(`Execution model ${modelKey(run.executorModel)} started.`, "info");
@@ -371,6 +429,7 @@ export default function (pi: ExtensionAPI): void {
 
 			run.phase = "evaluating";
 			run.lastAssistantText = "";
+			run.lastExecutionSummary = result.summary;
 			updateStatus(ctx);
 
 			if (result.error) {
@@ -477,22 +536,67 @@ export default function (pi: ExtensionAPI): void {
 			}
 
 			if (state.phase === "evaluating") {
-				const again = await ctx.ui.confirm(
-					"Another attempt?",
-					"Review the evaluation above. Run another planning and execution cycle?",
-				);
-				if (!again) {
-					await finishRun(ctx, "/submodel finished.", "info");
+				const run = state;
+				const choice = await ctx.ui.select("Submodel: next step", [
+					PLAN_AGAIN_OPTION,
+					FOLLOW_UP_OPTION,
+					FINISH_OPTION,
+				]);
+
+				if (choice === PLAN_AGAIN_OPTION) {
+					state.phase = "planning";
+					state.plan = "";
+					state.lastAssistantText = "";
+					state.lastBrief = "";
+					state.lastExecutionSummary = "";
+					state.briefAttempts = 0;
+					setToolActive(false);
+					updateStatus(ctx);
+					pi.sendUserMessage(retryPrompt());
 					return;
 				}
 
-				state.phase = "planning";
-				state.plan = "";
-				state.lastAssistantText = "";
-				state.briefAttempts = 0;
-				setToolActive(false);
-				updateStatus(ctx);
-				pi.sendUserMessage(retryPrompt());
+				if (choice === FOLLOW_UP_OPTION) {
+					const instruction = (
+						await ctx.ui.editor("Instruction for the execution model:", "")
+					)?.trim();
+					if (!instruction) {
+						await finishRun(ctx, "/submodel finished.", "info");
+						return;
+					}
+
+					run.phase = "executing";
+					run.lastAssistantText = "";
+					updateStatus(ctx);
+					ctx.ui.notify(`Execution model ${modelKey(run.executorModel)} started.`, "info");
+
+					const result = await runExecutor({
+						cwd: ctx.cwd,
+						model: modelKey(run.executorModel),
+						prompt: followUpPrompt(
+							run.task,
+							run.plan,
+							run.lastBrief,
+							run.lastExecutionSummary,
+							instruction,
+						),
+					});
+
+					if (state !== run) return;
+
+					run.phase = "evaluating";
+					run.lastExecutionSummary = result.summary;
+					updateStatus(ctx);
+					pi.sendUserMessage(
+						evaluationMessage(
+							result,
+							"Inspect the actual changes, run any needed checks, and evaluate whether the implementation satisfies both the approved plan and the follow-up instruction. Report what is done, what remains, and any problems.",
+						),
+					);
+					return;
+				}
+
+				await finishRun(ctx, "/submodel finished.", "info");
 				return;
 			}
 
