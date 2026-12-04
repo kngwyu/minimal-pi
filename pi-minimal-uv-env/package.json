@@ -1,6 +1,6 @@
 {
 	"name": "pi-minimal-uv-env",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Manage one shared uv virtual environment for Python scripts written by pi",
 	"type": "module",
 	"author": "Yuji Kanagawa",

@@ -7,7 +7,6 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { CONFIG_PATH, normalizeEnvDir, readUvEnvConfig, writeUvEnvConfig } from "./config.ts";
 import {
-	createVenv,
 	defaultEnvDir,
 	detectUv,
 	ensureGitRepo,
@@ -16,7 +15,7 @@ import {
 	libraryDirs,
 	looksLikeEnvDir,
 	scriptNames,
-	syncLibraries,
+	syncEnvironment,
 	uvEnvPromptText,
 	venvReady,
 	type UvEnvLayout,
@@ -41,7 +40,7 @@ function usage(): string {
 		"/uv-env load [path]       adopt an existing directory, for example a fresh clone",
 		"/uv-env status            show the directory, uv, scripts, and libraries",
 		"/uv-env set <path>        change the directory without creating it",
-		"/uv-env sync              install libraries under libs/ in editable mode",
+		"/uv-env sync              install what pyproject.toml declares",
 	].join("\n");
 }
 
@@ -98,7 +97,7 @@ export default function (pi: ExtensionAPI): void {
 		return false;
 	};
 
-	/** Create the interpreter when it is missing. Returns false on failure. */
+	/** Create the interpreter with `uv sync` when it is missing. Returns false on failure. */
 	const ensureVenv = async (
 		ctx: ExtensionCommandContext,
 		layout: UvEnvLayout,
@@ -106,7 +105,7 @@ export default function (pi: ExtensionAPI): void {
 		if (venvReady(layout)) return true;
 
 		ctx.ui.notify(`Creating the virtual environment at ${layout.venv}...`, "info");
-		const created = await createVenv(layout);
+		const created = await syncEnvironment(layout);
 		if (created.ok) return true;
 
 		ctx.ui.notify(`Could not create the virtual environment: ${created.error}`, "error");
@@ -164,6 +163,7 @@ export default function (pi: ExtensionAPI): void {
 				`Scripts: ${layout.scripts}`,
 				`Libraries: ${layout.libs}`,
 				`Artifacts: ${layout.artifacts}`,
+				`Dependencies: ${layout.pyproject}`,
 				`Git: ${git.ok ? (git.created ? "initialized" : "already present") : "missing"}`,
 			].join("\n"),
 			git.ok ? "info" : "warning",
@@ -222,7 +222,9 @@ export default function (pi: ExtensionAPI): void {
 
 		const git = existsSync(join(root, ".git"));
 		lines.push(`Git: ${git ? "already present" : "missing"}`);
-		if (libraries > 0) lines.push("Run /uv-env sync to install the libraries into the environment.");
+		if (libraries > 0) {
+			lines.push(`Libraries under libs/ are installed when declared in ${layout.pyproject}.`);
+		}
 
 		ctx.ui.notify(lines.join("\n"), git ? "info" : "warning");
 	};
@@ -243,6 +245,7 @@ export default function (pi: ExtensionAPI): void {
 		const lines = [
 			`Directory: ${root}${result.config.dir ? "" : " (default)"}`,
 			`Virtual environment: ${ready ? layout.venvPython : "missing"}`,
+			`Dependencies: ${existsSync(layout.pyproject) ? layout.pyproject : "missing"}`,
 			`uv: ${uv.available ? (uv.version ?? "available") : `unavailable (${uv.error ?? "not on PATH"})`}`,
 			`Scripts: ${scripts.length > 0 ? scripts.join(", ") : "none"}`,
 			`Libraries: ${libraries.length > 0 ? libraries.join(", ") : "none"}`,
@@ -287,18 +290,28 @@ export default function (pi: ExtensionAPI): void {
 		}
 
 		const layout = envLayout(result.config.dir ?? defaultEnvDir());
-		if (!venvReady(layout)) {
-			ctx.ui.notify(`No virtual environment at ${layout.venv}. Run /uv-env first.`, "warning");
+		if (!(await requireUv(ctx))) return;
+
+		try {
+			ensureLayout(layout);
+		} catch (error) {
+			ctx.ui.notify(`Could not update ${layout.root}: ${describeError(error)}`, "error");
 			return;
 		}
 
-		const sync = await syncLibraries(layout);
-		const lines: string[] = [];
-		if (sync.installed.length > 0) lines.push(`Installed: ${sync.installed.join(", ")}`);
-		if (sync.errors.length > 0) lines.push(`Failed:\n${sync.errors.map((error) => `- ${error}`).join("\n")}`);
-		if (lines.length === 0) lines.push("No libraries with pyproject.toml found under libs/.");
+		ctx.ui.notify(`Syncing ${layout.venv} with ${layout.pyproject}...`, "info");
+		const sync = await syncEnvironment(layout);
+		if (!sync.ok) {
+			ctx.ui.notify(`uv sync failed: ${sync.error}`, "error");
+			return;
+		}
 
-		ctx.ui.notify(lines.join("\n\n"), sync.errors.length > 0 ? "warning" : "info");
+		state = { layout, ready: true };
+		setStatus(ctx);
+		ctx.ui.notify(
+			`The virtual environment now matches ${layout.pyproject}. Packages that were installed without being declared are gone.`,
+			"info",
+		);
 	};
 
 	pi.registerCommand("uv-env", {

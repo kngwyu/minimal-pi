@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- The environment root is now a uv project: `/uv-env` seeds `pyproject.toml` and creates `.venv` with `uv sync` instead of `uv venv`.
+- The injected `<uv_env>` prompt asks the model to declare dependencies in `pyproject.toml` with `uv add <pkg>` and local libraries with `uv add --editable libs/<name>`, and not to install into `.venv` directly.
+- `/uv-env sync` now runs `uv sync` at the root, making `.venv` match `pyproject.toml`, including removing undeclared packages, instead of installing each `libs/*` directory.
+- `/uv-env status` reports the project file, and an existing `pyproject.toml` is never overwritten.
+- The injected `<uv_env>` prompt now also asks for reusable scripts: inputs as parameters or argparse options, logic in a function, and default outputs under `artifacts/`.
+
 ## 0.1.0 - 2026-11-30
 
 - Added `pi-minimal-uv-env`, which manages one shared uv virtual environment for Python scripts and local packages.

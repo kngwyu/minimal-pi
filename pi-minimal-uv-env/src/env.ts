@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, type Dirent } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 export interface UvEnvLayout {
@@ -11,6 +11,7 @@ export interface UvEnvLayout {
 	libs: string;
 	artifacts: string;
 	contents: string;
+	pyproject: string;
 }
 
 export interface UvDetection {
@@ -30,11 +31,6 @@ export interface VenvResult {
 	error?: string;
 }
 
-export interface SyncResult {
-	installed: string[];
-	errors: string[];
-}
-
 export interface GitResult {
 	ok: boolean;
 	created: boolean;
@@ -50,9 +46,22 @@ export const CONTENTS_HEADER = [
 	"",
 ].join("\n");
 
+/** Project file the environment is synced from; `.venv` and `uv.lock` follow it. */
+export const PYPROJECT_TEMPLATE = [
+	"[project]",
+	'name = "pi-minimal-uv-env-dir"',
+	'version = "0.0.0"',
+	'requires-python = ">=3.10"',
+	"dependencies = []",
+	"",
+	"[tool.uv]",
+	"# The environment root is not a package; it only declares dependencies.",
+	"package = false",
+	"",
+].join("\n");
+
 const UV_VERSION_TIMEOUT_MS = 5000;
-const UV_VENV_TIMEOUT_MS = 300_000;
-const UV_PIP_TIMEOUT_MS = 600_000;
+const UV_SYNC_TIMEOUT_MS = 600_000;
 const GIT_TIMEOUT_MS = 30_000;
 
 /** `~/.pi/pi-minimal-uv-env-dir`, derived from the agent directory's parent. */
@@ -75,16 +84,20 @@ export function envLayout(root: string): UvEnvLayout {
 		libs: join(root, "libs"),
 		artifacts: join(root, "artifacts"),
 		contents: join(root, "CONTENTS.md"),
+		pyproject: join(root, "pyproject.toml"),
 	};
 }
 
 function run(
 	command: string,
 	args: string[],
-	options: { timeoutMs: number },
+	options: { timeoutMs: number; cwd?: string },
 ): Promise<CommandResult> {
 	return new Promise((done) => {
-		const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+		const child = spawn(command, args, {
+			cwd: options.cwd,
+			stdio: ["ignore", "pipe", "pipe"],
+		});
 		const stdout: Buffer[] = [];
 		const stderr: Buffer[] = [];
 		let settled = false;
@@ -133,13 +146,20 @@ export async function detectUv(): Promise<UvDetection> {
 	};
 }
 
-/** Create the scaffold: directories, `.gitignore`, and the contents index. */
+/** Create the scaffold: directories, `pyproject.toml`, `.gitignore`, and the index. */
 export function ensureLayout(layout: UvEnvLayout): void {
 	mkdirSync(layout.scripts, { recursive: true });
 	mkdirSync(layout.libs, { recursive: true });
 	mkdirSync(layout.artifacts, { recursive: true });
+	ensurePyproject(layout);
 	ensureGitignore(layout);
 	ensureContentsFile(layout);
+}
+
+/** Seed the project file the model declares dependencies in; never overwrite it. */
+export function ensurePyproject(layout: UvEnvLayout): void {
+	if (existsSync(layout.pyproject)) return;
+	writeFileSync(layout.pyproject, PYPROJECT_TEMPLATE, { encoding: "utf8" });
 }
 
 /** Add missing ignore entries without rewriting lines the user added. */
@@ -205,12 +225,17 @@ export function looksLikeEnvDir(layout: UvEnvLayout): boolean {
 	].some((path) => existsSync(path));
 }
 
-export async function createVenv(layout: UvEnvLayout): Promise<VenvResult> {
-	if (venvReady(layout)) return { ok: true };
-
-	const result = await run("uv", ["venv", layout.venv], { timeoutMs: UV_VENV_TIMEOUT_MS });
+/**
+ * Make `.venv` match `pyproject.toml` with `uv sync`, creating the interpreter
+ * when it is missing. Packages that are not declared are removed.
+ */
+export async function syncEnvironment(layout: UvEnvLayout): Promise<VenvResult> {
+	const result = await run("uv", ["sync"], {
+		timeoutMs: UV_SYNC_TIMEOUT_MS,
+		cwd: layout.root,
+	});
 	if (result.code === 0) return { ok: true };
-	return { ok: false, error: describeExit(result, "uv venv failed") };
+	return { ok: false, error: describeExit(result, "uv sync failed") };
 }
 
 /** Directories under `libs/` that carry a `pyproject.toml`, sorted by name. */
@@ -227,32 +252,6 @@ export function libraryDirs(layout: UvEnvLayout): string[] {
 		.map((entry) => join(layout.libs, entry.name))
 		.filter((dir) => existsSync(join(dir, "pyproject.toml")))
 		.sort();
-}
-
-/** Install every library under `libs/` into the environment in editable mode. */
-export async function syncLibraries(layout: UvEnvLayout): Promise<SyncResult> {
-	const installed: string[] = [];
-	const errors: string[] = [];
-
-	if (!venvReady(layout)) {
-		return { installed, errors: ["The virtual environment is missing. Run /uv-env first."] };
-	}
-
-	for (const libDir of libraryDirs(layout)) {
-		const result = await run(
-			"uv",
-			["pip", "install", "--python", layout.venvPython, "-e", libDir],
-			{ timeoutMs: UV_PIP_TIMEOUT_MS },
-		);
-
-		if (result.code === 0) {
-			installed.push(basename(libDir));
-		} else {
-			errors.push(`${libDir}: ${describeExit(result, "uv pip install failed")}`);
-		}
-	}
-
-	return { installed, errors };
 }
 
 export function scriptNames(layout: UvEnvLayout): string[] {
@@ -275,8 +274,9 @@ export function uvEnvPromptText(layout: UvEnvLayout): string {
 	return [
 		`Python work uses the uv environment at ${layout.root}.`,
 		`Reuse existing scripts before writing new ones. Scripts go in ${layout.scripts}/, importable packages in ${layout.libs}/<name>/, and generated files in ${layout.artifacts}/ (gitignored).`,
-		`Run them with ${layout.venvPython}; install dependencies with \`uv pip install --python ${layout.venvPython} <pkg>\` and local packages with \`uv pip install --python ${layout.venvPython} -e ${layout.libs}/<name>\`.`,
-		"You may install dependencies there.",
+		`Make new scripts reusable where practical: take inputs as parameters or argparse options instead of hardcoding them, wrap the work in a function, and default output paths under ${layout.artifacts}/.`,
+		`Declare dependencies in ${layout.pyproject} with \`uv add <pkg>\`, or \`uv add --editable ${layout.libs}/<name>\` for local packages, run from ${layout.root}; \`uv sync\` applies hand edits. Never install into .venv directly, since \`uv sync\` removes undeclared packages.`,
+		`Run scripts with ${layout.venvPython}.`,
 		`Keep ${layout.contents} to one line per script or package, and git commit every change under ${layout.root} with a short message.`,
 	].join(" ");
 }
