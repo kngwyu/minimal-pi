@@ -1,98 +1,91 @@
-export type WebSearchResult = {
-	title: string;
-	url: string;
-	content: string;
-};
-
-export type WebFetchResult = {
-	title: string;
-	content: string;
-	links: string[];
-};
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import {
+	isRecord,
+	postJson,
+	readString,
+	readStringArray,
+	WebToolError,
+	type ProviderInfo,
+	type WebProvider,
+} from "./provider.ts";
 
 const API_BASE = "https://ollama.com/api";
 
 export const KEY_PAGE = "https://ollama.com/settings/keys";
 
-/** Failure while talking to the Ollama web API. The message is shown to the model. */
-export class OllamaWebError extends Error {}
+const INFO: ProviderInfo = {
+	label: "Ollama",
+	keyHint: `Add apiKey to an ollama provider in models.json, or set OLLAMA_API_KEY. Keys: ${KEY_PAGE}.`,
+};
 
-function describeStatus(status: number, detail: string): string {
-	if (status === 401 || status === 403) {
-		return `Ollama rejected the API key (HTTP ${status}). Check the key configured for the ollama provider; manage keys at ${KEY_PAGE}.`;
-	}
-	if (status === 429) {
-		return "Ollama web API rate limit reached. Retry later.";
-	}
-	const suffix = detail.length > 0 ? `: ${detail}` : "";
-	return `Ollama web API failed with HTTP ${status}${suffix}`;
-}
+function ollamaProviderIds(ctx: ExtensionContext): string[] {
+	const ids = new Set<string>(["ollama cloud", "ollama"]);
+	const matches = (id: string) => id.toLowerCase().includes("ollama");
 
-async function post(
-	path: "web_search" | "web_fetch",
-	body: Record<string, unknown>,
-	apiKey: string,
-	signal?: AbortSignal,
-): Promise<unknown> {
-	let response: Response;
-	try {
-		response = await fetch(`${API_BASE}/${path}`, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${apiKey}`,
-			},
-			body: JSON.stringify(body),
-			signal,
-		});
-	} catch (error) {
-		if (error instanceof Error && error.name === "AbortError") {
-			throw error;
+	for (const id of ctx.modelRegistry.getRegisteredProviderIds()) {
+		if (matches(id)) {
+			ids.add(id);
 		}
-		throw new OllamaWebError(`Could not reach ${API_BASE}/${path}: ${error instanceof Error ? error.message : String(error)}`);
+	}
+	for (const model of ctx.modelRegistry.getAll()) {
+		if (matches(model.provider)) {
+			ids.add(model.provider);
+		}
 	}
 
-	if (!response.ok) {
-		const detail = (await response.text()).trim().slice(0, 300);
-		throw new OllamaWebError(describeStatus(response.status, detail));
-	}
-
-	return response.json();
+	return [...ids];
 }
 
-function asString(value: unknown): string {
-	return typeof value === "string" ? value : "";
-}
-
-export async function searchWeb(
-	query: string,
-	maxResults: number,
-	apiKey: string,
-	signal?: AbortSignal,
-): Promise<WebSearchResult[]> {
-	const payload = (await post("web_search", { query, max_results: maxResults }, apiKey, signal)) as { results?: unknown };
-
-	if (!Array.isArray(payload.results)) {
-		return [];
+/**
+ * Resolve the key from OLLAMA_API_KEY, otherwise from the `apiKey` of an ollama
+ * provider configured in models.json or /login.
+ */
+async function resolveApiKey(ctx: ExtensionContext): Promise<string> {
+	const envKey = process.env.OLLAMA_API_KEY?.trim();
+	if (envKey) {
+		return envKey;
 	}
 
-	return payload.results.map((entry) => {
-		const result = (entry ?? {}) as Record<string, unknown>;
+	for (const id of ollamaProviderIds(ctx)) {
+		const key = (await ctx.modelRegistry.getApiKeyForProvider(id))?.trim();
+		if (key) {
+			return key;
+		}
+	}
+
+	throw new WebToolError(`No Ollama API key found. ${INFO.keyHint}`);
+}
+
+export const ollamaProvider: WebProvider = {
+	id: "ollama",
+	label: INFO.label,
+	resolveApiKey,
+
+	async search(query, maxResults, apiKey, signal) {
+		const payload = await postJson(`${API_BASE}/web_search`, { query, max_results: maxResults }, apiKey, INFO, signal);
+		const results = isRecord(payload) ? payload.results : undefined;
+		if (!Array.isArray(results)) {
+			return [];
+		}
+
+		return results.map((entry) => {
+			const result = isRecord(entry) ? entry : {};
+			return {
+				title: readString(result, "title"),
+				url: readString(result, "url"),
+				content: readString(result, "content"),
+			};
+		});
+	},
+
+	async fetchPage(url, apiKey, signal) {
+		const payload = await postJson(`${API_BASE}/web_fetch`, { url }, apiKey, INFO, signal);
+		const page = isRecord(payload) ? payload : {};
+
 		return {
-			title: asString(result.title),
-			url: asString(result.url),
-			content: asString(result.content),
+			title: readString(page, "title"),
+			content: readString(page, "content"),
+			links: readStringArray(page, "links"),
 		};
-	});
-}
-
-export async function fetchPage(url: string, apiKey: string, signal?: AbortSignal): Promise<WebFetchResult> {
-	const payload = (await post("web_fetch", { url }, apiKey, signal)) as Record<string, unknown>;
-	const links = Array.isArray(payload.links) ? payload.links.filter((link) => typeof link === "string") : [];
-
-	return {
-		title: asString(payload.title),
-		content: asString(payload.content),
-		links: links as string[],
-	};
-}
+	},
+};

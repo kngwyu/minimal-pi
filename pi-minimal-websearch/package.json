@@ -1,7 +1,7 @@
 {
 	"name": "pi-minimal-websearch",
-	"version": "0.2.0",
-	"description": "Web search and page fetch tools backed by Ollama's web API",
+	"version": "0.3.0",
+	"description": "Web search and page fetch tools backed by Ollama or DeepSeek",
 	"type": "module",
 	"author": "Yuji Kanagawa",
 	"license": "Apache-2.0",

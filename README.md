@@ -13,7 +13,8 @@ Minimalist style extensions for coding agent [pi](https://github.com/earendil-wo
 - [pi-minimal-uv-env](./pi-minimal-uv-env)
   - Create `~/.pi/pi-minimal-uv-env-dir` and use it as a single source of Python scripts run by pi, for, e.g., easier script sharing by git.
 - [pi-minimal-websearch](./pi-minimal-websearch)
-  - Use external websearch API
+  - Use external websearch API.
+  - Now only ollama cloud and deepseek supported.
 - [pi-minimal-zotero](./pi-minimal-zotero)
   - Connect to zotero's local server
 
