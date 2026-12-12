@@ -3,7 +3,7 @@
 `pi-minimal-submodel` runs a two-model workflow from an interactive pi session:
 
 1. The planning model inspects the repository and produces a plan.
-2. The user approves the plan, asks for revisions, or cancels.
+2. The user approves the plan, saves it to a file and exits, asks for revisions, or cancels.
 3. The planning model writes an execution brief.
 4. The execution model implements the brief in a separate `pi` process.
 5. The execution model returns a summary.
@@ -14,7 +14,7 @@ There is no parallel sub-agent support.
 
 ## Files
 
-- `src/index.ts`: command, tool, workflow state machine, phase transitions, and model restoration.
+- `src/index.ts`: command, tool, workflow state machine, phase transitions, plan file writing, and model restoration.
 - `src/config.ts`: user-level JSON configuration.
 - `src/models.ts`: model lookup, sorting, and interactive model selection.
 - `src/executor.ts`: child `pi` process, JSONL event parsing, progress, and abort handling.
@@ -42,7 +42,7 @@ Both fields are optional. When `/submodel` starts, it first shows the planning a
 
 The workflow keeps its in-memory phase in the extension instance:
 
-- `planning`: the main session model is the planning model. After each plan, the user chooses to approve, revise with feedback, or cancel. A revision keeps the workflow in `planning` and asks for approval again.
+- `planning`: the main session model is the planning model. After each plan, the user chooses to approve it, save it to a file and exit, revise it with feedback, or cancel. Saving asks for a file name (`plan.md` by default), writes the plan relative to the working directory, and ends the workflow before execution. A revision keeps the workflow in `planning` and asks for approval again.
 - `briefing`: the planning model is asked for an execution brief.
 - `executing`: the child process is running.
 - `evaluating`: the planning model evaluates the child result. The user then chooses to plan again, send a follow-up instruction to the execution model, or finish. A follow-up skips planning and runs the child again with the previous task, plan, brief, and summary plus the new instruction. The user then chooses to plan again, send a follow-up instruction to the execution model (which skips planning and runs the child again with the previous task, plan, brief, and summary), or finish.

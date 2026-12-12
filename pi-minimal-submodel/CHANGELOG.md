@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 - 2026-12-05
+
+- Added a "Save the plan to a file and exit" option to the plan approval step. It asks for a file name (`plan.md` by default), writes the plan to that file under the working directory, and ends the workflow without execution.
+
 ## 0.5.0 - 2026-12-04
 
 - Replaced the "Another attempt?" confirmation after evaluation with a choice of planning again, sending another instruction to the execution model, or finishing the workflow.

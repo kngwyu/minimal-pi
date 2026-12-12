@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { Api, AssistantMessage, Model, TextContent } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -61,6 +63,13 @@ function getAssistantText(message: AssistantMessage): string {
 		.trim();
 }
 
+function savePlanFile(cwd: string, filename: string, plan: string): string {
+	const path = resolve(cwd, filename);
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, plan.endsWith("\n") ? plan : `${plan}\n`, "utf8");
+	return path;
+}
+
 function planningPrompt(task: string, executor: Model<Api>): string {
 	return [
 		"[SUBMODEL: PLANNING]",
@@ -90,8 +99,11 @@ function briefingPrompt(plan: string, executor: Model<Api>): string {
 }
 
 const APPROVE_OPTION = "Yes, execute the plan";
+const SAVE_OPTION = "Save the plan to a file and exit";
 const REVISE_OPTION = "Revise the plan (with feedback)";
 const CANCEL_OPTION = "No, cancel";
+
+const DEFAULT_PLAN_FILE = "plan.md";
 
 const PLAN_AGAIN_OPTION = "Plan again?";
 const FOLLOW_UP_OPTION = "Another instruction to execution model";
@@ -493,9 +505,34 @@ export default function (pi: ExtensionAPI): void {
 
 				const choice = await ctx.ui.select("Approve plan?", [
 					APPROVE_OPTION,
+					SAVE_OPTION,
 					REVISE_OPTION,
 					CANCEL_OPTION,
 				]);
+
+				if (choice === SAVE_OPTION) {
+					const input = await ctx.ui.input(
+						`File name to save the plan to (blank for ${DEFAULT_PLAN_FILE}):`,
+						DEFAULT_PLAN_FILE,
+					);
+					if (input === undefined) {
+						await finishRun(ctx, "/submodel cancelled. The plan was not saved.", "info");
+						return;
+					}
+
+					const filename = input.trim() || DEFAULT_PLAN_FILE;
+					try {
+						const path = savePlanFile(ctx.cwd, filename, state.plan);
+						await finishRun(ctx, `Saved the plan to ${path}. /submodel finished.`, "info");
+					} catch (error) {
+						await finishRun(
+							ctx,
+							`Could not save the plan: ${error instanceof Error ? error.message : String(error)}`,
+							"error",
+						);
+					}
+					return;
+				}
 
 				if (choice === REVISE_OPTION) {
 					const feedback = (await ctx.ui.editor("Feedback on the plan (blank to cancel):", ""))?.trim();
