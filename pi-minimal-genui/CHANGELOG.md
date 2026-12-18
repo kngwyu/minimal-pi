@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 2026-12-18
+
+- Added the display-only `box` part, which renders nested display parts inside a rounded, theme-colored border. Boxes cannot contain `input` or `confirm` parts.
+- Added the display-only `chart` part with `kind: "bar"`, rendering horizontal bars with optional title, fixed maximum, per-item tone, and partial-block scaling.
+- Updated validation to walk nested box parts and reject invalid chart items, interactive box children, and box nesting deeper than 8 levels.
+- Extended the `/genui` demo with a boxed bar chart.
+
 ## 0.1.0 - 2026-12-01
 
 - Added `pi-minimal-genui`, a minimal generative-UI extension that renders a flat JSON tree as a terminal form.

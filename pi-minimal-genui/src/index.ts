@@ -38,7 +38,7 @@ function createDemoRoot(): GenUiRoot {
 		parts: [
 			{
 				type: "text",
-				value: "This form was generated from a flat JSON tree.",
+				value: "This form was generated from a JSON tree.",
 				tone: "muted",
 			},
 			{
@@ -46,7 +46,7 @@ function createDemoRoot(): GenUiRoot {
 				value: [
 					"The **markdown** part is display-only.",
 					"",
-					"- Seven parts are supported in v1.",
+					"- Boxes nest display-only parts.",
 					"- Long forms scroll with PgUp/PgDn.",
 				].join("\n"),
 			},
@@ -54,6 +54,27 @@ function createDemoRoot(): GenUiRoot {
 				type: "code",
 				value: ['const form = { parts: ["text", "input", "confirm"] };', "render(form);"].join("\n"),
 				language: "typescript",
+			},
+			{
+				type: "box",
+				title: "Display box",
+				parts: [
+					{
+						type: "text",
+						value: "Boxes contain display-only parts and can nest.",
+						tone: "muted",
+					},
+					{
+						type: "chart",
+						kind: "bar",
+						title: "Latency (ms)",
+						max: 100,
+						items: [
+							{ label: "Direct", value: 82, tone: "error" },
+							{ label: "Isolated", value: 24, tone: "success" },
+						],
+					},
+				],
 			},
 			{ type: "divider", label: "Details" },
 			{
@@ -87,7 +108,7 @@ export default function (pi: ExtensionAPI): void {
 	pi.registerTool<typeof GenUiParams, GenUiDetails>({
 		name: "genui",
 		label: "Generative UI",
-		description: "Render a terminal form from a flat JSON tree and return the user's answers.",
+		description: "Render a terminal form from a JSON tree and return the user's answers.",
 		parameters: GenUiParams,
 		executionMode: "sequential",
 

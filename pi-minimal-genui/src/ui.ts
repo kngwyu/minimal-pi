@@ -15,6 +15,8 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 import type {
+	GenUiBoxPart,
+	GenUiChartPart,
 	GenUiCodePart,
 	GenUiConfirmPart,
 	GenUiDividerPart,
@@ -25,6 +27,7 @@ import type {
 	GenUiRoot,
 	GenUiSpacerPart,
 	GenUiTextPart,
+	GenUiTone,
 	GenUiValues,
 } from "./schema.ts";
 
@@ -86,6 +89,147 @@ class Divider implements Component {
 
 function createDividerPart(part: GenUiDividerPart, theme: Theme): Component {
 	return new Divider(part, theme);
+}
+
+const PARTIAL_BLOCKS = ["▏", "▎", "▍", "▌", "▋", "▊", "▉"];
+
+function formatChartValue(value: number): string {
+	if (Number.isInteger(value)) {
+		return String(value);
+	}
+	return Number(value.toFixed(2)).toString();
+}
+
+class BarChart implements Component {
+	private readonly part: GenUiChartPart;
+	private readonly theme: Theme;
+
+	constructor(part: GenUiChartPart, theme: Theme) {
+		this.part = part;
+		this.theme = theme;
+	}
+
+	invalidate(): void {}
+
+	render(width: number): string[] {
+		const safeWidth = Math.max(1, Math.floor(width));
+		const lines: string[] = [];
+		const title = this.part.title?.trim();
+		if (title) {
+			lines.push(this.theme.fg("accent", this.theme.bold(truncateToWidth(title, safeWidth))));
+		}
+
+		const valueTexts = this.part.items.map((item) => formatChartValue(item.value));
+		if (safeWidth < 6) {
+			for (let index = 0; index < this.part.items.length; index++) {
+				const item = this.part.items[index];
+				lines.push(truncateToWidth(`${item.label} ${valueTexts[index]}`, safeWidth));
+			}
+			return lines;
+		}
+
+		const valueWidth = Math.max(1, ...valueTexts.map((text) => visibleWidth(text)));
+		const maxLabelWidth = Math.max(...this.part.items.map((item) => visibleWidth(item.label)));
+		const labelWidth = Math.min(maxLabelWidth, Math.max(0, safeWidth - valueWidth - 3));
+		const barWidth = Math.max(1, safeWidth - labelWidth - valueWidth - 2);
+		const maxValue = Math.max(...this.part.items.map((item) => item.value));
+		const scale = this.part.max ?? maxValue;
+		const divisor = scale > 0 ? scale : 1;
+
+		for (let index = 0; index < this.part.items.length; index++) {
+			const item = this.part.items[index];
+			const tone: GenUiTone = item.tone ?? "accent";
+			const label = labelWidth > 0 ? truncateToWidth(item.label, labelWidth) : "";
+			const labelPadding = " ".repeat(Math.max(0, labelWidth - visibleWidth(label)));
+			const ratio = Math.min(1, Math.max(0, item.value / divisor));
+			const totalEighths = Math.min(barWidth * 8, Math.max(0, Math.round(ratio * barWidth * 8)));
+			const fullBlocks = Math.floor(totalEighths / 8);
+			const remainder = totalEighths % 8;
+			const partial =
+				remainder > 0 && fullBlocks < barWidth ? PARTIAL_BLOCKS[remainder - 1] : "";
+			const filled = "█".repeat(fullBlocks) + partial;
+			const empty = " ".repeat(Math.max(0, barWidth - fullBlocks - (partial ? 1 : 0)));
+			const valueText = valueTexts[index].padStart(valueWidth);
+			const line =
+				label +
+				labelPadding +
+				" " +
+				(filled.length > 0 ? this.theme.fg(tone, filled) : "") +
+				empty +
+				" " +
+				this.theme.fg(tone, valueText);
+			lines.push(truncateToWidth(line, safeWidth));
+		}
+
+		return lines;
+	}
+}
+
+function createChartPart(part: GenUiChartPart, theme: Theme): Component {
+	return new BarChart(part, theme);
+}
+
+class BorderedBox implements Component {
+	private readonly part: GenUiBoxPart;
+	private readonly children: Component[];
+	private readonly theme: Theme;
+
+	constructor(part: GenUiBoxPart, theme: Theme) {
+		this.part = part;
+		this.theme = theme;
+		this.children = part.parts.map((child) => createDisplayPart(child, theme));
+	}
+
+	invalidate(): void {
+		for (const child of this.children) {
+			child.invalidate();
+		}
+	}
+
+	render(width: number): string[] {
+		const safeWidth = Math.max(1, Math.floor(width));
+		if (safeWidth < 5) {
+			const lines: string[] = [];
+			for (const child of this.children) {
+				for (const line of child.render(safeWidth)) {
+					lines.push(truncateToWidth(line, safeWidth));
+				}
+			}
+			return lines;
+		}
+
+		const borderTone: GenUiTone = this.part.tone ?? "border";
+		const paintBorder = (text: string) => this.theme.fg(borderTone, text);
+		const innerWidth = safeWidth - 4;
+		const title = this.part.title?.trim();
+		let top: string;
+		if (title && safeWidth >= 6) {
+			const titleText = truncateToWidth(title, safeWidth - 5);
+			const fill = Math.max(0, safeWidth - 5 - visibleWidth(titleText));
+			top =
+				paintBorder("╭─ ") +
+				this.theme.fg("accent", this.theme.bold(titleText)) +
+				paintBorder(` ${"─".repeat(fill)}╮`);
+		} else {
+			top = paintBorder(`╭${"─".repeat(safeWidth - 2)}╮`);
+		}
+
+		const body: string[] = [];
+		for (const child of this.children) {
+			for (const line of child.render(innerWidth)) {
+				const truncated = truncateToWidth(line, innerWidth);
+				const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(truncated)));
+				body.push(paintBorder("│") + " " + truncated + padding + " " + paintBorder("│"));
+			}
+		}
+
+		const bottom = paintBorder(`╰${"─".repeat(safeWidth - 2)}╯`);
+		return [top, ...body, bottom];
+	}
+}
+
+function createBoxPart(part: GenUiBoxPart, theme: Theme): Component {
+	return new BorderedBox(part, theme);
 }
 
 function createSpacerPart(part: GenUiSpacerPart): Component {
@@ -198,6 +342,10 @@ function createDisplayPart(part: GenUiPart, theme: Theme): Component {
 			return createDividerPart(part, theme);
 		case "spacer":
 			return createSpacerPart(part);
+		case "chart":
+			return createChartPart(part, theme);
+		case "box":
+			return createBoxPart(part, theme);
 		case "input":
 		case "confirm":
 			throw new Error("Interactive parts are created as fields");

@@ -1,11 +1,11 @@
 # Architecture
 
-`pi-minimal-genui` renders a small JSON tree as a terminal form and returns the user's answers to the model. The tree is flat: display parts and single-line interactive fields appear in one scrollable column, followed by a Submit field.
+`pi-minimal-genui` renders a small JSON tree as a terminal form and returns the user's answers to the model. Interactive fields are flat: top-level display parts and single-line interactive fields appear in one scrollable column, followed by a Submit field. Display-only `box` parts can nest display parts.
 
 ## Data flow
 
 1. The model calls the `genui` tool with `{ title?, scroll?, parts[] }`, or the user runs `/genui` for a fixed demo tree.
-2. `validateRoot` rejects empty `parts`, duplicate interactive `id`s, empty display values, and empty field labels.
+2. `validateRoot` walks the tree recursively. It rejects empty `parts`, duplicate interactive `id`s, empty display values, empty field labels, invalid chart data, interactive fields inside a box, and box nesting deeper than 8 levels.
 3. `openGenUi` guards `ctx.mode === "tui"` and opens `ctx.ui.custom()`.
 4. The custom component builds a `VStack`, wraps it in a `ScrollView` subclass, and owns keyboard focus while the form is visible.
 5. Submit collects `Record<string, string | boolean>`. Required inputs are checked first; an invalid submit shows a warning and keeps the form open.
@@ -20,10 +20,18 @@
 | `code` | `value`, `language?` | `highlightCode()` lines in `Text` |
 | `divider` | `label?` | themed `─` rule with a centered label |
 | `spacer` | `lines?` | `Spacer` |
+| `chart` | `kind: "bar"`, `items[{ label, value, tone? }]`, `title?`, `max?` | custom `BarChart` with partial-block horizontal bars |
+| `box` | `title?`, `tone?`, `parts[]` of display parts | custom `BorderedBox` drawing a rounded border around child components |
 | `input` | `id`, `label`, `placeholder?`, `required?`, `defaultValue?` | `Input` |
 | `confirm` | `id`, `label`, `message?`, `defaultValue?` | inline yes/no `ConfirmField` |
 
 Interactive values are only `string` and `boolean`. Display parts contribute no values.
+
+## Display boxes and charts
+
+`box` is display-only nesting: its `parts` use the display-part union and may contain another `box`, but never `input` or `confirm`. `BorderedBox` recursively builds child components and renders them at `width - 4` (two border columns plus one padding column on each side), wrapping each line with rounded corners and theme-colored border characters. It is an ordinary `Component` using `render(width)`, so it does not need layout nodes or nested scrolling.
+
+`chart` currently supports only `kind: "bar"`, rendered as horizontal bars in a label/bar/value layout. Bars scale to `max` or to the largest item value, use eighth-block partial glyphs, and are colored by the item `tone`. The chart is a display-only `Component` and truncates to the available width.
 
 ## Focus and navigation
 
@@ -59,12 +67,12 @@ Both fullscreen and regular TUI use the same fallback whenever the host does not
 
 ## Files
 
-- `src/schema.ts`: tagged unions, TypeBox schemas, validation.
+- `src/schema.ts`: tagged unions, recursive TypeBox schemas, validation.
 - `src/ui.ts`: display components, field wrappers, form navigation, scrolling, result formatting.
 - `src/index.ts`: tool registration, renderers, and the `/genui` demo command.
 
 ## Non-goals
 
-- `select`, `multiselect`, embedded `editor` / `textarea`, `image`, nested containers, nested scroll, and explicit `button`.
+- `select`, `multiselect`, embedded `editor` / `textarea`, `image`, interactive nesting inside boxes, nested scroll, explicit `button`, and non-bar charts.
 - RPC, JSON, and print fallback rendering.
 - External runtime dependencies beyond the pi host packages and `typebox`.
