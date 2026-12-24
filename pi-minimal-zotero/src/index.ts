@@ -1,7 +1,8 @@
 import type { AgentToolResult, ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { formatItemDetail, formatSaveOutcome, formatSearchOutcome } from "./format.ts";
+import { formatAttachOutcome, formatItemDetail, formatSaveOutcome, formatSearchOutcome } from "./format.ts";
 import {
+	attachPdf,
 	getItem,
 	listCollections,
 	searchItems,
@@ -30,6 +31,14 @@ type SaveDetails = {
 	key?: string;
 	existing: boolean;
 	collections?: string[];
+};
+
+type AttachDetails = {
+	parentKey: string;
+	parentTitle: string;
+	key?: string;
+	filename: string;
+	existing: boolean;
 };
 
 function describeError(error: unknown): string {
@@ -169,6 +178,51 @@ export default function (pi: ExtensionAPI) {
 						existing: outcome.existing,
 						collections: outcome.collections,
 					},
+				};
+			} catch (error) {
+				return {
+					content: [{ type: "text", text: describeError(error) }],
+					details,
+					isError: true,
+				};
+			}
+		},
+	});
+
+	pi.registerTool({
+		name: "zotero_attach_pdf",
+		label: "Zotero Attach PDF",
+		description:
+			"Attach a local PDF file to an existing Zotero item. Requires Zotero 10+ with local API writes; Zotero asks for write access, and choosing Always Allow avoids one prompt per write step.",
+		promptSnippet: "Attach a local PDF file to an existing Zotero item",
+		promptGuidelines: [
+			"After downloading a PDF for an item in the user's Zotero library, use zotero_attach_pdf with the item key and the PDF path to attach it.",
+		],
+		parameters: Type.Object({
+			key: Type.String({ description: "Zotero item key to attach the PDF to, as returned by zotero_search" }),
+			path: Type.String({ description: "Local path to the PDF file" }),
+			title: Type.Optional(Type.String({ description: "Attachment title (defaults to the file name)" })),
+		}),
+		async execute(_toolCallId, params, signal, _onUpdate, ctx): Promise<AgentToolResult<AttachDetails>> {
+			const details: AttachDetails = {
+				parentKey: params.key.trim().toUpperCase(),
+				parentTitle: "",
+				filename: params.path,
+				existing: false,
+			};
+			try {
+				const outcome = await attachPdf(
+					{ key: params.key, path: params.path, title: params.title, cwd: ctx.cwd },
+					signal,
+				);
+				details.parentKey = outcome.parentKey;
+				details.parentTitle = outcome.parentTitle;
+				details.key = outcome.key;
+				details.filename = outcome.filename;
+				details.existing = outcome.existing;
+				return {
+					content: [{ type: "text", text: formatAttachOutcome(outcome) }],
+					details,
 				};
 			} catch (error) {
 				return {

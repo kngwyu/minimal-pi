@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 - 2026-12-24
+
+- Added `zotero_attach_pdf` to attach a local PDF file to an existing Zotero item through Zotero 10's local API write and file-upload endpoints. It rejects non-PDF files, reports a PDF already attached with the same MD5, and stores remembered write authorizations under `<agent-dir>/pi-minimal-zotero.json`.
+
 ## 0.1.0 - 2026-12-02
 
 - Added `pi-minimal-zotero`, which talks to the local HTTP server of a running Zotero desktop client instead of running an MCP server.

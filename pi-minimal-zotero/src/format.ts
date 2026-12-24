@@ -1,4 +1,4 @@
-import type { Collection, SearchOutcome, SaveOutcome, ZoteroCreator, ZoteroItem } from "./zotero.ts";
+import type { AttachOutcome, Collection, SearchOutcome, SaveOutcome, ZoteroCreator, ZoteroItem } from "./zotero.ts";
 
 const ABSTRACT_LIMIT = 1200;
 const NOTE_LIMIT = 400;
@@ -150,4 +150,13 @@ export function formatSaveOutcome(outcome: SaveOutcome): string {
 	}
 	const key = outcome.key ? ` as ${outcome.key}` : "";
 	return `Saved${key}${location}: ${outcome.title}`;
+}
+
+export function formatAttachOutcome(outcome: AttachOutcome): string {
+	const parent = `${outcome.parentKey} (${outcome.parentTitle})`;
+	if (outcome.existing) {
+		return `PDF already attached to ${parent} as ${outcome.key ?? "(unknown key)"}: ${outcome.title}`;
+	}
+	const key = outcome.key ? ` as ${outcome.key}` : "";
+	return `Attached PDF${key} to ${parent}: ${outcome.title}`;
 }
